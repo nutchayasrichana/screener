@@ -1,0 +1,31 @@
+# CI = Continuous Integration.
+# GitHub runs these checks automatically on every pull request
+# and on every push to main, so broken code is caught before merging.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    name: Typecheck, lint, test
+    runs-on: ubuntu-latest
+    steps:
+      # Download the repo's code onto GitHub's machine.
+      - uses: actions/checkout@v7
+
+      # Install Node 22 (same as the project's "engines" setting)
+      # and cache npm downloads so later runs are faster.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      # Install exact versions from package-lock.json.
+      - run: npm ci
+
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
