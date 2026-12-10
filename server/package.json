@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
+    "@screener/shared": "*",
     "hono": "^5.0.0"
   }
 }
