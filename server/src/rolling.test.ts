@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import { MINUTE_MS, RollingWindow } from "./rolling.ts";
+
+// Times are plain numbers in milliseconds. 0 = when we started watching.
+
+describe("RollingWindow.changePct", () => {
+  it("returns null before enough history exists", () => {
+    const w = new RollingWindow(0);
+    w.addPrice(0, 100);
+    w.addPrice(30_000, 110);
+    expect(w.changePct(30_000, MINUTE_MS)).toBeNull();
+  });
+
+  it("computes % change from the price one window ago", () => {
+    const w = new RollingWindow(0);
+    w.addPrice(0, 100);
+    w.addPrice(MINUTE_MS, 105);
+    expect(w.changePct(MINUTE_MS, MINUTE_MS)).toBeCloseTo(5);
+  });
+
+  it("uses the newest price that is at least one window old", () => {
+    const w = new RollingWindow(0);
+    w.addPrice(0, 100);
+    w.addPrice(30_000, 200); // the 1m base at t=90s
+    w.addPrice(90_000, 220);
+    expect(w.changePct(90_000, MINUTE_MS)).toBeCloseTo(10); // 200 -> 220
+  });
+
+  it("computes 1m, 5m and 15m changes separately", () => {
+    const w = new RollingWindow(0);
+    w.addPrice(0, 100);
+    w.addPrice(10 * MINUTE_MS, 50);
+    w.addPrice(14 * MINUTE_MS, 80);
+    w.addPrice(15 * MINUTE_MS, 120);
+    const now = 15 * MINUTE_MS;
+    expect(w.changePct(now, MINUTE_MS)).toBeCloseTo(50); // 80 -> 120
+    expect(w.changePct(now, 5 * MINUTE_MS)).toBeCloseTo(140); // 50 -> 120
+    expect(w.changePct(now, 15 * MINUTE_MS)).toBeCloseTo(20); // 100 -> 120
+  });
+
+  it("computes negative changes", () => {
+    const w = new RollingWindow(0);
+    w.addPrice(0, 100);
+    w.addPrice(MINUTE_MS, 90);
+    expect(w.changePct(MINUTE_MS, MINUTE_MS)).toBeCloseTo(-10);
+  });
+
+  it("still uses the latest price when samples arrive faster than once a second", () => {
+    const w = new RollingWindow(0);
+    w.addPrice(0, 100);
+    w.addPrice(MINUTE_MS, 101);
+    w.addPrice(MINUTE_MS + 200, 102); // not stored as a sample, but is the latest price
+    expect(w.changePct(MINUTE_MS + 200, MINUTE_MS)).toBeCloseTo(2);
+  });
+
+  it("keeps the 15m change working after pruning", () => {
+    const w = new RollingWindow(0);
+    for (let t = 0; t <= 20 * MINUTE_MS; t += MINUTE_MS) {
+      w.addPrice(t, 100 + t / MINUTE_MS); // 100, 101, ... 120
+    }
+    const now = 20 * MINUTE_MS;
+    w.prune(now);
+    expect(w.changePct(now, 15 * MINUTE_MS)).toBeCloseTo(
+      ((120 - 105) / 105) * 100,
+    );
+  });
+});
+
+describe("RollingWindow.volume5m", () => {
+  it("returns null until we have watched for 5 minutes", () => {
+    const w = new RollingWindow(0);
+    w.addTrade(1_000, 500, 1);
+    expect(w.volume5m(4 * MINUTE_MS)).toBeNull();
+    expect(w.volume5m(5 * MINUTE_MS)).toBe(500);
+  });
+
+  it("sums only trades from the last 5 minutes", () => {
+    const w = new RollingWindow(0);
+    w.addTrade(1 * MINUTE_MS, 100, 1); // too old at t=7m
+    w.addTrade(3 * MINUTE_MS, 200, 2);
+    w.addTrade(6 * MINUTE_MS, 300, 3);
+    expect(w.volume5m(7 * MINUTE_MS)).toBe(500);
+  });
+
+  it("ignores a trade with the same id sent twice", () => {
+    const w = new RollingWindow(0);
+    expect(w.addTrade(6 * MINUTE_MS, 100, 42)).toBe(true);
+    expect(w.addTrade(6 * MINUTE_MS, 100, 42)).toBe(false);
+    expect(w.volume5m(7 * MINUTE_MS)).toBe(100);
+  });
+
+  it("drops old trades when pruned", () => {
+    const w = new RollingWindow(0);
+    w.addTrade(1 * MINUTE_MS, 100, 1);
+    w.addTrade(6 * MINUTE_MS, 200, 2);
+    w.prune(7 * MINUTE_MS);
+    expect(w.volume5m(7 * MINUTE_MS)).toBe(200);
+    // The pruned trade's id is forgotten, so memory does not grow forever.
+    expect(w.addTrade(1 * MINUTE_MS, 100, 1)).toBe(true);
+  });
+});
