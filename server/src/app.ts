@@ -1,22 +1,17 @@
 import { Hono } from "hono";
-import { fetchMetaAndAssetCtxs } from "./hyperliquid.ts";
-import { normalizeMarkets } from "./normalize.ts";
+import type { MarketStore } from "./store.ts";
 
 // The Hono app holds all HTTP routes.
 // It is kept separate from index.ts so tests can use it without starting a real server.
-export const app = new Hono();
+export function createApp(store: MarketStore): Hono {
+  const app = new Hono();
 
-// Simple check that the server is running.
-app.get("/health", (c) => c.json({ ok: true }));
+  // Simple check that the server is running.
+  app.get("/health", (c) => c.json({ ok: true }));
 
-// Snapshot of every Hyperliquid perp, fetched fresh on each request.
-app.get("/markets", async (c) => {
-  try {
-    const raw = await fetchMetaAndAssetCtxs();
-    return c.json(normalizeMarkets(raw));
-  } catch (err) {
-    console.error("GET /markets failed:", err);
-    // 502 = "Bad Gateway": our server is fine, but the upstream (Hyperliquid) failed.
-    return c.json({ error: "Failed to load markets from Hyperliquid" }, 502);
-  }
-});
+  // Snapshot of every Hyperliquid perp, read from the in-memory store
+  // (kept up to date by the live WebSocket feed).
+  app.get("/markets", (c) => c.json(store.getRows()));
+
+  return app;
+}
