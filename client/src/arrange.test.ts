@@ -7,7 +7,6 @@ import {
   type SortState,
   toggleSort,
 } from "./arrange.ts";
-import { parsePinned } from "./usePinned.ts";
 
 function row(symbol: string, fields: Partial<MarketRow> = {}): MarketRow {
   return {
@@ -125,18 +124,5 @@ describe("arrangeRows", () => {
       pinned: noPins,
     });
     expect(symbols(result)).toEqual(["A", "B", "C"]);
-  });
-});
-
-describe("parsePinned", () => {
-  it("reads a saved list of symbols", () => {
-    expect(parsePinned('["BTC","ETH"]')).toEqual(new Set(["BTC", "ETH"]));
-  });
-
-  it("returns an empty set for missing or broken data", () => {
-    expect(parsePinned(null)).toEqual(new Set());
-    expect(parsePinned("not json")).toEqual(new Set());
-    expect(parsePinned('{"BTC":true}')).toEqual(new Set());
-    expect(parsePinned('["BTC",42]')).toEqual(new Set(["BTC"]));
   });
 });

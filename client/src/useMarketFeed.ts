@@ -1,3 +1,4 @@
+import type { ExchangeId } from "@screener/shared";
 import { useEffect, useState } from "react";
 import {
   applyMessage,
@@ -14,25 +15,34 @@ export type FeedStatus = "connecting" | "live" | "reconnecting";
 /** Wait at most 10s between reconnect attempts. */
 const MAX_RETRY_DELAY_MS = 10_000;
 
-/** ws://localhost:5173/ws in dev; Vite's proxy forwards it to the server. */
-function feedUrl(): string {
+/** ws://localhost:5173/ws?exchange=... in dev; Vite's proxy forwards it to the server. */
+function feedUrl(exchange: ExchangeId): string {
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  return `${protocol}//${window.location.host}/ws`;
+  return `${protocol}//${window.location.host}/ws?exchange=${exchange}`;
 }
 
-export function useMarketFeed(): { markets: MarketMap; status: FeedStatus } {
+export function useMarketFeed(exchange: ExchangeId): {
+  markets: MarketMap;
+  status: FeedStatus;
+} {
   const [markets, setMarkets] = useState<MarketMap>(new Map());
   const [status, setStatus] = useState<FeedStatus>("connecting");
 
+  // Runs on first render and again whenever the exchange changes.
   useEffect(() => {
+    // A new exchange: clear the old one's markets while the new snapshot loads.
+    setMarkets(new Map());
+    setStatus("connecting");
+
     let socket: WebSocket | null = null;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let failedAttempts = 0;
-    // Set when the component goes away, so we stop reconnecting.
+    // Set when the component goes away or the exchange changes,
+    // so this connection stops reconnecting.
     let closedByUs = false;
 
     function connect(): void {
-      socket = new WebSocket(feedUrl());
+      socket = new WebSocket(feedUrl(exchange));
 
       socket.onopen = () => {
         failedAttempts = 0;
@@ -41,7 +51,8 @@ export function useMarketFeed(): { markets: MarketMap; status: FeedStatus } {
       };
 
       socket.onmessage = (event: MessageEvent) => {
-        if (typeof event.data !== "string") return;
+        // Ignore late messages from a connection we already closed.
+        if (closedByUs || typeof event.data !== "string") return;
         const message = parseServerMessage(event.data);
         if (message) setMarkets((current) => applyMessage(current, message));
       };
@@ -59,13 +70,14 @@ export function useMarketFeed(): { markets: MarketMap; status: FeedStatus } {
 
     connect();
 
-    // Cleanup: runs when the component is removed from the page.
+    // Cleanup: runs when the component is removed from the page, or before
+    // this effect runs again for a different exchange.
     return () => {
       closedByUs = true;
       clearTimeout(retryTimer);
       socket?.close();
     };
-  }, []);
+  }, [exchange]);
 
   return { markets, status };
 }

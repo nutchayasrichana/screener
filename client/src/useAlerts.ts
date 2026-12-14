@@ -47,7 +47,12 @@ export function useAlerts(markets: MarketMap): {
   const lastBeepAt = useRef(new Map<string, number>());
 
   useEffect(() => {
-    if (markets.size === 0) return; // no data yet
+    if (markets.size === 0) {
+      // No data yet, or we just switched exchange: start fresh, so coins that
+      // are already moving on the new exchange don't all beep at once.
+      previous.current = null;
+      return;
+    }
     const before = previous.current;
     previous.current = alerting;
     // First data after opening the page: don't beep for coins that were
