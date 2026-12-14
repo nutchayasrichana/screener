@@ -21,6 +21,7 @@ function row(symbol: string, fields: Partial<MarketRow> = {}): MarketRow {
     volume24h: 0,
     openInterest: 0,
     funding: 0,
+    sparkline: [],
     ...fields,
   };
 }

@@ -9,6 +9,7 @@ import {
   formatUsdCompact,
 } from "./format.ts";
 import { type FlashDirection, flashDirection } from "./marketState.ts";
+import { Sparkline } from "./Sparkline.tsx";
 
 /** How long a price flash stays visible. */
 const FLASH_MS = 400;
@@ -227,6 +228,8 @@ export function MarketTable({
               align="right"
             />
           ))}
+          {/* The chart column can't be sorted, so it is a plain header. */}
+          <th className="px-3 py-2 text-right font-medium">Last 15m</th>
         </tr>
       </thead>
       <tbody>
@@ -257,6 +260,9 @@ export function MarketTable({
                   flashValue={col.flash?.(row)}
                 />
               ))}
+              <td className="px-3 py-1 text-right">
+                <Sparkline prices={row.sparkline} />
+              </td>
             </tr>
           );
         })}

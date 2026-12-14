@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MINUTE_MS, RollingWindow } from "./rolling.ts";
+import { MINUTE_MS, RollingWindow, SPARKLINE_POINTS } from "./rolling.ts";
 
 // Times are plain numbers in milliseconds. 0 = when we started watching.
 
@@ -97,5 +97,41 @@ describe("RollingWindow.volume5m", () => {
     expect(w.volume5m(7 * MINUTE_MS)).toBe(200);
     // The pruned trade's id is forgotten, so memory does not grow forever.
     expect(w.addTrade(1 * MINUTE_MS, 100, 1)).toBe(true);
+  });
+});
+
+describe("RollingWindow.sparkline", () => {
+  it("has one point right after startup", () => {
+    const w = new RollingWindow(0);
+    w.addPrice(0, 100);
+    expect(w.sparkline(0)).toEqual([100]);
+  });
+
+  it("returns 30 points, one every 30s, over the last 15 minutes", () => {
+    const w = new RollingWindow(0);
+    // One price per second for 20 minutes: price = seconds since start.
+    for (let t = 0; t <= 20 * MINUTE_MS; t += 1_000) w.addPrice(t, t / 1_000);
+    const now = 20 * MINUTE_MS;
+    w.prune(now);
+    const points = w.sparkline(now);
+    expect(points).toHaveLength(SPARKLINE_POINTS);
+    expect(points[0]).toBe(330); // 5m30s after start = 15m before now + 30s
+    expect(points[1]).toBe(360);
+    expect(points.at(-1)).toBe(1200); // the latest price
+  });
+
+  it("skips the steps before we started watching", () => {
+    const w = new RollingWindow(0);
+    w.addPrice(0, 10);
+    w.addPrice(MINUTE_MS, 20);
+    // 1 minute of history: only the steps at 0s, 30s and 60s have a price.
+    expect(w.sparkline(MINUTE_MS)).toEqual([10, 10, 20]);
+  });
+
+  it("uses the latest price even if it was not stored as a sample", () => {
+    const w = new RollingWindow(0);
+    w.addPrice(0, 100);
+    w.addPrice(500, 105); // less than 1s later: not stored, but it is the latest
+    expect(w.sparkline(500)).toEqual([105]);
   });
 });

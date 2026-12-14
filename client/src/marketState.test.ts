@@ -19,6 +19,7 @@ function row(symbol: string, price: number): MarketRow {
     volume24h: 0,
     openInterest: 0,
     funding: 0,
+    sparkline: [],
   };
 }
 

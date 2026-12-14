@@ -12,6 +12,8 @@ export const MINUTE_MS = 60_000;
 export const PRICE_HISTORY_MS = 15 * MINUTE_MS;
 /** How far back we keep trades: the volume window (5m). */
 export const VOLUME_WINDOW_MS = 5 * MINUTE_MS;
+/** The mini chart shows one point every 30s over 15 minutes. */
+export const SPARKLINE_POINTS = 30;
 /** Store at most one price sample per second, to keep memory small. */
 const SAMPLE_INTERVAL_MS = 1_000;
 
@@ -103,5 +105,36 @@ export class RollingWindow {
       if (trade.time > cutoff) total += trade.notional;
     }
     return total;
+  }
+
+  /**
+   * Prices for the mini chart, oldest first: the price at each 30s step over
+   * the last 15 minutes. The last point is always the latest price.
+   * Steps from before we started watching are skipped, so the list is
+   * shorter right after startup.
+   */
+  sparkline(now: number): number[] {
+    const step = PRICE_HISTORY_MS / SPARKLINE_POINTS;
+    const points: number[] = [];
+    let index = 0;
+    let current: number | null = null;
+
+    for (let k = 1; k <= SPARKLINE_POINTS; k++) {
+      const stepTime = now - PRICE_HISTORY_MS + k * step;
+      // Move forward to the newest sample at or before this step.
+      for (;;) {
+        const sample = this.prices[index];
+        if (!sample || sample.time > stepTime) break;
+        current = sample.price;
+        index++;
+      }
+      if (current !== null) points.push(current);
+    }
+
+    // Samples are stored at most once per second; use the very latest price.
+    if (points.length > 0 && this.latestPrice !== null) {
+      points[points.length - 1] = this.latestPrice;
+    }
+    return points;
   }
 }

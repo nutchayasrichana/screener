@@ -13,12 +13,12 @@ import type { MarketRow } from "@screener/shared";
 // That makes it easy to unit test.
 
 /**
- * A MarketRow without the rolling 1m/5m/15m metrics.
+ * A MarketRow without the rolling 1m/5m/15m metrics and the sparkline.
  * Hyperliquid gives us these fields directly; the rolling ones are computed in rolling.ts.
  */
 export type MarketBase = Omit<
   MarketRow,
-  "change1m" | "change5m" | "change15m" | "volume5m"
+  "change1m" | "change5m" | "change15m" | "volume5m" | "sparkline"
 >;
 
 type UnknownRecord = Record<string, unknown>;
