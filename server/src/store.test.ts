@@ -42,7 +42,7 @@ describe("MarketStore", () => {
     store.load([base("BTC", 100)]);
 
     clock.time = 5 * MINUTE_MS;
-    store.updateBase(base("BTC", 110));
+    store.update("BTC", { price: 110 });
     store.addTrade({
       symbol: "BTC",
       price: 110,
@@ -62,7 +62,7 @@ describe("MarketStore", () => {
     const store = new MarketStore(fakeClock().now);
     store.load([base("BTC", 100), base("ETH", 10)]);
 
-    store.updateBase(base("ETH", 11));
+    store.update("ETH", { price: 11 });
     expect(store.takeChangedRows().map((r) => r.symbol)).toEqual(["ETH"]);
     expect(store.takeChangedRows()).toEqual([]);
   });
@@ -70,9 +70,21 @@ describe("MarketStore", () => {
   it("ignores coins that were not loaded", () => {
     const store = new MarketStore(fakeClock().now);
     store.load([base("BTC", 100)]);
-    store.updateBase(base("NEW", 1));
+    store.update("NEW", { price: 1 });
     store.addTrade({ symbol: "NEW", price: 1, size: 1, time: 0, id: 1 });
     expect(store.takeChangedRows()).toEqual([]);
     expect(store.symbols()).toEqual(["BTC"]);
+  });
+});
+
+describe("MarketStore.update", () => {
+  it("changes only the fields it is given", () => {
+    const store = new MarketStore(fakeClock().now);
+    store.load([{ ...base("BTC", 100), funding: 0.01, volume24h: 500 }]);
+    store.update("BTC", { volume24h: 900 });
+    const [row] = store.getRows();
+    expect(row?.price).toBe(100);
+    expect(row?.funding).toBe(0.01);
+    expect(row?.volume24h).toBe(900);
   });
 });

@@ -18,8 +18,8 @@ describe("parseHlMessage", () => {
     });
     expect(event).toEqual({
       type: "market",
-      base: {
-        symbol: "BTC",
+      symbol: "BTC",
+      changes: {
         price: 100,
         change24h: 25,
         volume24h: 5000,

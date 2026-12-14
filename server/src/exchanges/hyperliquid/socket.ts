@@ -47,7 +47,10 @@ export function parseHlMessage(raw: unknown): FeedEvent | null {
     const data = raw.data;
     if (!isRecord(data) || typeof data.coin !== "string") return null;
     const base = toMarketBase(data.coin, data.ctx);
-    return base ? { type: "market", base } : null;
+    if (!base) return null;
+    // Hyperliquid sends every field at once, so all of them are "changes".
+    const { symbol, ...changes } = base;
+    return { type: "market", symbol, changes };
   }
 
   if (raw.channel === "trades" && Array.isArray(raw.data)) {

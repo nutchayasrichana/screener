@@ -19,8 +19,8 @@ export interface MarketRow {
   volume5m: number | null;
   /** Traded volume over the last 24 hours, in USD. */
   volume24h: number;
-  /** Total open positions, in USD. */
-  openInterest: number;
+  /** Total open positions, in USD. null = not loaded yet (Binance loads it slowly). */
+  openInterest: number | null;
   /** Current hourly funding rate as a fraction (e.g. 0.0000125 = 0.00125%). */
   funding: number;
   /**
@@ -41,6 +41,6 @@ export type ServerMessage =
 
 /**
  * Exchanges the screener can show. The client picks one with ?exchange=
- * on GET /markets and /ws. (Binance is added in a later PR.)
+ * on GET /markets and /ws.
  */
-export type ExchangeId = "hyperliquid";
+export type ExchangeId = "hyperliquid" | "binance";
