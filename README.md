@@ -16,6 +16,8 @@ This is my first coding project, built to learn how a full-stack TypeScript app 
 - **Search:** filter by ticker symbol
 - **Pinned favorites:** star a coin to keep it at the top. Pins are saved in your browser.
 - **Connection badge:** shows Live or Reconnecting, and reconnects automatically if the server restarts
+- **Price-move alerts:** highlights coins that moved at least X% in 5 minutes (you choose X; default 2%, 0 turns it off). An optional beep plays when a coin starts alerting. Settings are saved in your browser.
+- **Sparklines:** a mini chart of each coin's price over the last 15 minutes, green if it is up and red if it is down
 
 ## Getting started
 
@@ -37,7 +39,9 @@ Then open **http://localhost:5173**.
 | server | http://localhost:3000 | Gets data from Hyperliquid and computes the metrics |
 | client | http://localhost:5173 | The web page you open in the browser |
 
-Rolling metrics need some history first. 1m values appear after 1 minute, and 5m and 15m values after 5 and 15 minutes. Until then the table shows `–`.
+Rolling metrics need some history first. 1m values appear after 1 minute, and 5m and 15m values after 5 and 15 minutes. Until then the table shows `–`. The sparkline fills up over the first 15 minutes.
+
+Browsers only allow sound after you click the page, so the alert beep starts working once you click 🔕 to turn it on (or click anywhere, if it was already on).
 
 ## Scripts
 
@@ -63,12 +67,13 @@ server/  (Node + Hono + ws)
   • On startup: loads every market once over REST
   • Then: streams prices and trades from Hyperliquid's WebSocket
   • Keeps a rolling window per coin for the 1m / 5m / 15m metrics
+    and the 15m sparkline
   • Serves GET /markets and the /ws WebSocket
         │
         ▼
 client/  (React + Vite + Tailwind)
   • Connects to /ws and updates rows in place
-  • Sorting, search and pinning happen in the browser
+  • Sorting, search, pinning and alerts happen in the browser
 ```
 
 ### Server API
@@ -90,7 +95,7 @@ server/   Node backend
   src/hyperliquid.ts   REST request to Hyperliquid
   src/hlSocket.ts      Hyperliquid WebSocket connection (with reconnect)
   src/normalize.ts     Converts raw Hyperliquid data to clean numbers
-  src/rolling.ts       Rolling window: 1m/5m/15m change and 5m volume
+  src/rolling.ts       Rolling window: 1m/5m/15m change, 5m volume, sparkline
   src/store.ts         In-memory state for every market
   src/live.ts          Our /ws endpoint for the browser
 client/   React frontend
@@ -98,6 +103,10 @@ client/   React frontend
   src/arrange.ts       Sorting, search and pinned-first ordering
   src/MarketTable.tsx  The table
   src/format.ts        Number formatting ($1.24M, +3.42%, ...)
+  src/alerts.ts        Alert rules and cooldown
+  src/useAlerts.ts     Alert highlighting, beep and saved settings
+  src/sound.ts         The alert beep (Web Audio API)
+  src/Sparkline.tsx    The mini 15m chart (SVG)
 shared/   TypeScript types used by both (MarketRow, ServerMessage)
 ```
 
