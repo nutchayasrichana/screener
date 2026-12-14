@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { AlertControls } from "./AlertControls.tsx";
 import {
   arrangeRows,
   DEFAULT_SORT,
@@ -8,6 +9,7 @@ import {
 } from "./arrange.ts";
 import { MarketTable } from "./MarketTable.tsx";
 import { StatusBadge } from "./StatusBadge.tsx";
+import { useAlerts } from "./useAlerts.ts";
 import { useMarketFeed } from "./useMarketFeed.ts";
 import { usePinned } from "./usePinned.ts";
 
@@ -15,6 +17,7 @@ export function App() {
   // Live data from /ws: a snapshot on connect, then updates every second.
   const { markets, status } = useMarketFeed();
   const { pinned, togglePin } = usePinned();
+  const { settings, setSettings, alerting } = useAlerts(markets);
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
   const [query, setQuery] = useState("");
 
@@ -46,7 +49,12 @@ export function App() {
           aria-label="Search ticker"
           className="ml-4 w-48 rounded border border-neutral-800 bg-neutral-900 px-2 py-1 text-sm placeholder:text-neutral-600 focus:border-neutral-600 focus:outline-none"
         />
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-4">
+          <AlertControls
+            settings={settings}
+            onChange={setSettings}
+            alertCount={alerting.size}
+          />
           <StatusBadge status={status} />
         </div>
       </header>
@@ -66,6 +74,7 @@ export function App() {
               onSort={handleSort}
               pinned={pinned}
               onTogglePin={togglePin}
+              alerting={alerting}
             />
             {rows.length === 0 && (
               <p className="p-3 text-sm text-neutral-500">
