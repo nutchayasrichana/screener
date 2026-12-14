@@ -3,8 +3,11 @@ import type { MarketRow } from "@screener/shared";
 // Decides which rows to show and in what order: search filter, pinned rows
 // on top, then the chosen sort. Pure functions, so they are easy to test.
 
-/** Any MarketRow field can be sorted on, e.g. "symbol", "change5m", "funding". */
-export type SortKey = keyof MarketRow;
+/**
+ * Any MarketRow field except the sparkline (a list of prices) can be sorted on,
+ * e.g. "symbol", "change5m", "funding".
+ */
+export type SortKey = Exclude<keyof MarketRow, "sparkline">;
 export type SortDirection = "asc" | "desc";
 
 export interface SortState {

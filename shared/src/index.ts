@@ -23,6 +23,11 @@ export interface MarketRow {
   openInterest: number;
   /** Current hourly funding rate as a fraction (e.g. 0.0000125 = 0.00125%). */
   funding: number;
+  /**
+   * Recent prices for the mini chart, oldest first: one point every 30s over
+   * the last 15 minutes (up to 30 points). Shorter right after the server starts.
+   */
+  sparkline: number[];
 }
 
 /**

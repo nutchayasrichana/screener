@@ -77,5 +77,6 @@ function toRow(coin: CoinState, now: number): MarketRow {
     change5m: coin.window.changePct(now, 5 * MINUTE_MS),
     change15m: coin.window.changePct(now, 15 * MINUTE_MS),
     volume5m: coin.window.volume5m(now),
+    sparkline: coin.window.sparkline(now),
   };
 }

@@ -31,6 +31,7 @@ describe("MarketStore", () => {
         change5m: null,
         change15m: null,
         volume5m: null,
+        sparkline: [100],
       },
     ]);
   });

@@ -21,6 +21,7 @@ function row(symbol: string, change5m: number | null): MarketRow {
     volume24h: 0,
     openInterest: 0,
     funding: 0,
+    sparkline: [],
   };
 }
 
