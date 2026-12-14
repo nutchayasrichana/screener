@@ -44,7 +44,7 @@ export function startExchange(adapter: ExchangeAdapter): ExchangeRuntime {
 
     adapter.startFeed(store.symbols(), (event) => {
       if (event.type === "market") {
-        store.updateBase(event.base);
+        store.update(event.symbol, event.changes);
       } else {
         for (const trade of event.trades) store.addTrade(trade);
       }

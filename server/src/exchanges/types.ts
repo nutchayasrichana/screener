@@ -27,9 +27,15 @@ export interface Trade {
   id: number;
 }
 
+/**
+ * Some fields of one market that changed. Only the fields that are present
+ * are updated; e.g. Binance sends price and 24h stats in separate messages.
+ */
+export type MarketChanges = Partial<Omit<MarketBase, "symbol">>;
+
 /** Something useful that arrived from an exchange's live feed. */
 export type FeedEvent =
-  | { type: "market"; base: MarketBase }
+  | { type: "market"; symbol: string; changes: MarketChanges }
   | { type: "trades"; trades: Trade[] };
 
 export interface ExchangeAdapter {

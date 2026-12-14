@@ -2,7 +2,7 @@
 // No database: if the server restarts, it starts fresh.
 
 import type { MarketRow } from "@screener/shared";
-import type { MarketBase, Trade } from "./exchanges/types.ts";
+import type { MarketBase, MarketChanges, Trade } from "./exchanges/types.ts";
 import { MINUTE_MS, RollingWindow } from "./rolling.ts";
 
 interface CoinState {
@@ -33,12 +33,15 @@ export class MarketStore {
   }
 
   /** Applies fresh numbers for one coin from the live feed. */
-  updateBase(base: MarketBase): void {
-    const coin = this.coins.get(base.symbol);
+  update(symbol: string, changes: MarketChanges): void {
+    const coin = this.coins.get(symbol);
     if (!coin) return; // a coin we didn't load at startup: ignore
-    coin.base = base;
-    coin.window.addPrice(this.now(), base.price);
-    this.changed.add(base.symbol);
+    // Keep the old values for fields that didn't change.
+    coin.base = { ...coin.base, ...changes };
+    if (changes.price !== undefined) {
+      coin.window.addPrice(this.now(), changes.price);
+    }
+    this.changed.add(symbol);
   }
 
   addTrade(trade: Trade): void {

@@ -10,6 +10,7 @@ describe("parseExchange", () => {
 
   it("accepts a known exchange", () => {
     expect(parseExchange("hyperliquid")).toBe("hyperliquid");
+    expect(parseExchange("binance")).toBe("binance");
   });
 
   it("rejects an unknown exchange", () => {
