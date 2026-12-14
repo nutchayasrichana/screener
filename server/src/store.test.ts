@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { MarketBase } from "./normalize.ts";
+import type { MarketBase } from "./exchanges/types.ts";
 import { MINUTE_MS } from "./rolling.ts";
 import { MarketStore } from "./store.ts";
 
@@ -43,7 +43,13 @@ describe("MarketStore", () => {
 
     clock.time = 5 * MINUTE_MS;
     store.updateBase(base("BTC", 110));
-    store.addTrade({ coin: "BTC", px: 110, sz: 2, time: clock.time, tid: 1 });
+    store.addTrade({
+      symbol: "BTC",
+      price: 110,
+      size: 2,
+      time: clock.time,
+      id: 1,
+    });
 
     const [row] = store.getRows();
     expect(row?.price).toBe(110);
@@ -65,7 +71,7 @@ describe("MarketStore", () => {
     const store = new MarketStore(fakeClock().now);
     store.load([base("BTC", 100)]);
     store.updateBase(base("NEW", 1));
-    store.addTrade({ coin: "NEW", px: 1, sz: 1, time: 0, tid: 1 });
+    store.addTrade({ symbol: "NEW", price: 1, size: 1, time: 0, id: 1 });
     expect(store.takeChangedRows()).toEqual([]);
     expect(store.symbols()).toEqual(["BTC"]);
   });

@@ -8,12 +8,9 @@
 // (1s, 2s, 4s, ... up to 30s) so we don't hammer Hyperliquid while it is down.
 
 import WebSocket from "ws";
-import {
-  isRecord,
-  type MarketBase,
-  toMarketBase,
-  toNumber,
-} from "./normalize.ts";
+import { isRecord, toNumber } from "../../parse.ts";
+import type { FeedEvent, Trade } from "../types.ts";
+import { toMarketBase } from "./normalize.ts";
 
 const WS_URL = "wss://api.hyperliquid.xyz/ws";
 /** Hyperliquid closes connections that are quiet for 60s, so we ping every 30s. */
@@ -22,20 +19,7 @@ const PING_INTERVAL_MS = 30_000;
 const STALE_AFTER_MS = 60_000;
 const MAX_RECONNECT_DELAY_MS = 30_000;
 
-export interface HlTrade {
-  coin: string;
-  px: number;
-  sz: number;
-  time: number;
-  tid: number;
-}
-
-/** A Hyperliquid message we care about, already checked and converted. */
-export type HlEvent =
-  | { type: "assetCtx"; base: MarketBase }
-  | { type: "trades"; trades: HlTrade[] };
-
-function parseTrade(raw: unknown): HlTrade | null {
+function parseTrade(raw: unknown): Trade | null {
   if (!isRecord(raw)) return null;
   const px = toNumber(raw.px);
   const sz = toNumber(raw.sz);
@@ -48,29 +32,27 @@ function parseTrade(raw: unknown): HlTrade | null {
   ) {
     return null;
   }
-  return { coin: raw.coin, px, sz, time: raw.time, tid: raw.tid };
+  return { symbol: raw.coin, price: px, size: sz, time: raw.time, id: raw.tid };
 }
 
 /**
- * Turns one parsed JSON message from Hyperliquid into an HlEvent.
+ * Turns one parsed JSON message from Hyperliquid into a FeedEvent.
  * Returns null for messages we don't use (subscription confirmations, pong, ...)
  * or that have a broken shape.
  */
-export function parseHlMessage(raw: unknown): HlEvent | null {
+export function parseHlMessage(raw: unknown): FeedEvent | null {
   if (!isRecord(raw)) return null;
 
   if (raw.channel === "activeAssetCtx") {
     const data = raw.data;
     if (!isRecord(data) || typeof data.coin !== "string") return null;
     const base = toMarketBase(data.coin, data.ctx);
-    return base ? { type: "assetCtx", base } : null;
+    return base ? { type: "market", base } : null;
   }
 
   if (raw.channel === "trades" && Array.isArray(raw.data)) {
     const items: unknown[] = raw.data;
-    const trades = items
-      .map(parseTrade)
-      .filter((t): t is HlTrade => t !== null);
+    const trades = items.map(parseTrade).filter((t): t is Trade => t !== null);
     return trades.length > 0 ? { type: "trades", trades } : null;
   }
 
@@ -83,7 +65,7 @@ export function parseHlMessage(raw: unknown): HlEvent | null {
  */
 export function startHyperliquidFeed(
   coins: string[],
-  onEvent: (event: HlEvent) => void,
+  onEvent: (event: FeedEvent) => void,
 ): { stop: () => void } {
   let socket: WebSocket | null = null;
   let failedAttempts = 0;
