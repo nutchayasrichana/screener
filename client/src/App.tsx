@@ -7,16 +7,20 @@ import {
   type SortState,
   toggleSort,
 } from "./arrange.ts";
+import { ExchangePicker } from "./ExchangePicker.tsx";
 import { MarketTable } from "./MarketTable.tsx";
 import { StatusBadge } from "./StatusBadge.tsx";
 import { useAlerts } from "./useAlerts.ts";
+import { useExchange } from "./useExchange.ts";
 import { useMarketFeed } from "./useMarketFeed.ts";
 import { usePinned } from "./usePinned.ts";
 
 export function App() {
-  // Live data from /ws: a snapshot on connect, then updates every second.
-  const { markets, status } = useMarketFeed();
-  const { pinned, togglePin } = usePinned();
+  const [exchange, setExchange] = useExchange();
+  // Live data from /ws for the chosen exchange: a snapshot on connect,
+  // then updates every second.
+  const { markets, status } = useMarketFeed(exchange);
+  const { pinned, togglePin } = usePinned(exchange);
   const { settings, setSettings, alerting } = useAlerts(markets);
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
   const [query, setQuery] = useState("");
@@ -35,7 +39,8 @@ export function App() {
   return (
     <div className="min-h-screen text-neutral-200">
       <header className="flex items-center gap-3 border-b border-neutral-800 px-3 py-3">
-        <h1 className="text-lg font-semibold">Hyperliquid Screener</h1>
+        <h1 className="text-lg font-semibold">Perp Screener</h1>
+        <ExchangePicker value={exchange} onChange={setExchange} />
         {markets.size > 0 && (
           <span className="text-xs text-neutral-500">
             {markets.size} markets
