@@ -194,6 +194,8 @@ interface MarketTableProps {
   onSort: (key: SortKey) => void;
   pinned: ReadonlySet<string>;
   onTogglePin: (symbol: string) => void;
+  /** Symbols that moved past the alert threshold; their rows are highlighted. */
+  alerting: ReadonlySet<string>;
 }
 
 export function MarketTable({
@@ -202,6 +204,7 @@ export function MarketTable({
   onSort,
   pinned,
   onTogglePin,
+  alerting,
 }: MarketTableProps) {
   return (
     <table className="w-full border-collapse text-sm">
@@ -227,29 +230,36 @@ export function MarketTable({
         </tr>
       </thead>
       <tbody>
-        {rows.map((row) => (
-          <tr
-            key={row.symbol}
-            className="border-b border-neutral-900 hover:bg-neutral-900"
-          >
-            <td className="px-3 py-1.5 font-medium text-neutral-100">
-              <PinButton
-                symbol={row.symbol}
-                isPinned={pinned.has(row.symbol)}
-                onToggle={onTogglePin}
-              />
-              {row.symbol}
-            </td>
-            {COLUMNS.map((col) => (
-              <Cell
-                key={col.key}
-                text={col.text(row)}
-                color={col.color?.(row) ?? "text-neutral-300"}
-                flashValue={col.flash?.(row)}
-              />
-            ))}
-          </tr>
-        ))}
+        {rows.map((row) => {
+          const isAlerting = alerting.has(row.symbol);
+          return (
+            <tr
+              key={row.symbol}
+              className={`border-b border-neutral-900 ${isAlerting ? "bg-amber-400/10 hover:bg-amber-400/15" : "hover:bg-neutral-900"}`}
+            >
+              {/* An amber bar on the left marks alerting rows. Other rows get an
+                invisible bar of the same width, so the columns don't shift. */}
+              <td
+                className={`border-l-2 px-3 py-1.5 font-medium text-neutral-100 ${isAlerting ? "border-amber-400" : "border-transparent"}`}
+              >
+                <PinButton
+                  symbol={row.symbol}
+                  isPinned={pinned.has(row.symbol)}
+                  onToggle={onTogglePin}
+                />
+                {row.symbol}
+              </td>
+              {COLUMNS.map((col) => (
+                <Cell
+                  key={col.key}
+                  text={col.text(row)}
+                  color={col.color?.(row) ?? "text-neutral-300"}
+                  flashValue={col.flash?.(row)}
+                />
+              ))}
+            </tr>
+          );
+        })}
       </tbody>
     </table>
   );
