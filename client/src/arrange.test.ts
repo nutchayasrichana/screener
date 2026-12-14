@@ -17,6 +17,7 @@ function row(symbol: string, fields: Partial<MarketRow> = {}): MarketRow {
     change15m: null,
     change24h: 0,
     volume5m: null,
+    volume15m: null,
     volume24h: 0,
     openInterest: 0,
     funding: 0,

@@ -66,12 +66,12 @@ describe("RollingWindow.changePct", () => {
   });
 });
 
-describe("RollingWindow.volume5m", () => {
+describe("RollingWindow.volume", () => {
   it("returns null until we have watched for 5 minutes", () => {
     const w = new RollingWindow(0);
     w.addTrade(1_000, 500, 1);
-    expect(w.volume5m(4 * MINUTE_MS)).toBeNull();
-    expect(w.volume5m(5 * MINUTE_MS)).toBe(500);
+    expect(w.volume(4 * MINUTE_MS, 5 * MINUTE_MS)).toBeNull();
+    expect(w.volume(5 * MINUTE_MS, 5 * MINUTE_MS)).toBe(500);
   });
 
   it("sums only trades from the last 5 minutes", () => {
@@ -79,22 +79,32 @@ describe("RollingWindow.volume5m", () => {
     w.addTrade(1 * MINUTE_MS, 100, 1); // too old at t=7m
     w.addTrade(3 * MINUTE_MS, 200, 2);
     w.addTrade(6 * MINUTE_MS, 300, 3);
-    expect(w.volume5m(7 * MINUTE_MS)).toBe(500);
+    expect(w.volume(7 * MINUTE_MS, 5 * MINUTE_MS)).toBe(500);
+  });
+
+  it("sums the last 15 minutes, null until watched for 15 minutes", () => {
+    const w = new RollingWindow(0);
+    w.addTrade(1 * MINUTE_MS, 100, 1); // too old at t=17m
+    w.addTrade(3 * MINUTE_MS, 200, 2);
+    w.addTrade(16 * MINUTE_MS, 300, 3);
+    expect(w.volume(14 * MINUTE_MS, 15 * MINUTE_MS)).toBeNull();
+    expect(w.volume(17 * MINUTE_MS, 15 * MINUTE_MS)).toBe(500);
+    expect(w.volume(17 * MINUTE_MS, 5 * MINUTE_MS)).toBe(300);
   });
 
   it("ignores a trade with the same id sent twice", () => {
     const w = new RollingWindow(0);
     expect(w.addTrade(6 * MINUTE_MS, 100, 42)).toBe(true);
     expect(w.addTrade(6 * MINUTE_MS, 100, 42)).toBe(false);
-    expect(w.volume5m(7 * MINUTE_MS)).toBe(100);
+    expect(w.volume(7 * MINUTE_MS, 5 * MINUTE_MS)).toBe(100);
   });
 
   it("drops old trades when pruned", () => {
     const w = new RollingWindow(0);
     w.addTrade(1 * MINUTE_MS, 100, 1);
     w.addTrade(6 * MINUTE_MS, 200, 2);
-    w.prune(7 * MINUTE_MS);
-    expect(w.volume5m(7 * MINUTE_MS)).toBe(200);
+    w.prune(17 * MINUTE_MS); // trade 1 is now older than 15 minutes
+    expect(w.volume(17 * MINUTE_MS, 15 * MINUTE_MS)).toBe(200);
     // The pruned trade's id is forgotten, so memory does not grow forever.
     expect(w.addTrade(1 * MINUTE_MS, 100, 1)).toBe(true);
   });

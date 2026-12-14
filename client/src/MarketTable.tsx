@@ -63,6 +63,11 @@ const COLUMNS: Column[] = [
     text: (r) => formatUsdCompact(r.volume5m),
   },
   {
+    key: "volume15m",
+    label: "Vol 15m",
+    text: (r) => formatUsdCompact(r.volume15m),
+  },
+  {
     key: "volume24h",
     label: "Vol 24h",
     text: (r) => formatUsdCompact(r.volume24h),
