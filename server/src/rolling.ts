@@ -1,5 +1,5 @@
 // A "rolling window" for one coin: recent prices and trades kept in memory,
-// used to compute 1m / 5m / 15m price change and 5m volume.
+// used to compute 1m / 5m / 15m price change and 5m / 15m volume.
 //
 // "Rolling" means the window always ends at "now" and slides forward over time;
 // data older than the window is thrown away (pruned).
@@ -10,8 +10,8 @@
 export const MINUTE_MS = 60_000;
 /** How far back we keep prices: the longest change we show (15m). */
 export const PRICE_HISTORY_MS = 15 * MINUTE_MS;
-/** How far back we keep trades: the volume window (5m). */
-export const VOLUME_WINDOW_MS = 5 * MINUTE_MS;
+/** How far back we keep trades: the longest volume we show (15m). */
+export const TRADE_HISTORY_MS = 15 * MINUTE_MS;
 /** The mini chart shows one point every 30s over 15 minutes. */
 export const SPARKLINE_POINTS = 30;
 /** Store at most one price sample per second, to keep memory small. */
@@ -68,7 +68,7 @@ export class RollingWindow {
       this.prices.shift();
     }
 
-    const tradeCutoff = now - VOLUME_WINDOW_MS;
+    const tradeCutoff = now - TRADE_HISTORY_MS;
     this.trades = this.trades.filter((trade) => {
       if (trade.time > tradeCutoff) return true;
       this.tradeIds.delete(trade.tid);
@@ -93,13 +93,13 @@ export class RollingWindow {
   }
 
   /**
-   * Total USD traded in the last 5 minutes.
-   * Returns null until we have been watching for a full 5 minutes,
+   * Total USD traded in the last `windowMs` (e.g. 5 or 15 minutes).
+   * Returns null until we have been watching for the whole window,
    * because a partial window would show a misleadingly low number.
    */
-  volume5m(now: number): number | null {
-    if (now - this.startedAt < VOLUME_WINDOW_MS) return null;
-    const cutoff = now - VOLUME_WINDOW_MS;
+  volume(now: number, windowMs: number): number | null {
+    if (now - this.startedAt < windowMs) return null;
+    const cutoff = now - windowMs;
     let total = 0;
     for (const trade of this.trades) {
       if (trade.time > cutoff) total += trade.notional;

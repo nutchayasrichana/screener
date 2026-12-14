@@ -13,7 +13,7 @@ import type { ExchangeId, MarketRow } from "@screener/shared";
  */
 export type MarketBase = Omit<
   MarketRow,
-  "change1m" | "change5m" | "change15m" | "volume5m" | "sparkline"
+  "change1m" | "change5m" | "change15m" | "volume5m" | "volume15m" | "sparkline"
 >;
 
 /** One trade, used for 5m volume. */

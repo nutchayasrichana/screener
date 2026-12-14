@@ -31,6 +31,7 @@ describe("MarketStore", () => {
         change5m: null,
         change15m: null,
         volume5m: null,
+        volume15m: null,
         sparkline: [100],
       },
     ]);
@@ -56,6 +57,7 @@ describe("MarketStore", () => {
     expect(row?.change5m).toBeCloseTo(10);
     expect(row?.change15m).toBeNull();
     expect(row?.volume5m).toBe(220);
+    expect(row?.volume15m).toBeNull(); // not watched for 15 minutes yet
   });
 
   it("takeChangedRows returns only changed coins, then resets", () => {

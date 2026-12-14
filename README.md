@@ -12,7 +12,7 @@ This is my first coding project, built to learn how a full-stack TypeScript app 
 - **Two exchanges:** switch between Hyperliquid (~180 coins) and Binance USDT-M futures (~520 coins) from the dropdown in the header. Your choice is saved in your browser.
 - **Live data:** prices and metrics update in place every second, with no page refresh
 - **Price flashes:** a price cell briefly turns green when the price goes up and red when it goes down
-- **Rolling metrics:** % change over 1m, 5m, 15m and 24h, plus volume over 5m and 24h, open interest and funding rate
+- **Rolling metrics:** % change over 1m, 5m, 15m and 24h, plus volume over 5m, 15m and 24h, open interest and funding rate
 - **Sorting:** click any column header to sort, and click again to flip the order
 - **Search:** filter by ticker symbol
 - **Pinned favorites:** star a coin to keep it at the top. Pins are kept separately for each exchange and saved in your browser.
@@ -51,7 +51,7 @@ Then open **http://localhost:5173**.
 
 Some values take time to appear after the server starts. Until then the table shows `–`:
 
-- 1m, 5m and 15m changes and 5m volume need that much history first.
+- 1m, 5m and 15m changes and 5m and 15m volume need that much history first.
 - The sparkline fills up over the first 15 minutes.
 - Binance open interest fills in over about 1 minute, because Binance only gives it one coin at a time.
 
@@ -122,7 +122,7 @@ server/   Node backend
   src/exchanges/hyperliquid/    REST, WebSocket and data conversion for Hyperliquid
   src/exchanges/binance/        The same for Binance, plus the open interest poller
   src/runtime.ts                Starts an adapter and feeds its data into a store
-  src/rolling.ts                Rolling window: 1m/5m/15m change, 5m volume, sparkline
+  src/rolling.ts                Rolling window: 1m/5m/15m change, 5m/15m volume, sparkline
   src/store.ts                  In-memory state for every market of one exchange
   src/app.ts                    GET /markets and /health
   src/live.ts                   Our /ws endpoint for the browser

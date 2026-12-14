@@ -17,6 +17,8 @@ export interface MarketRow {
   change24h: number;
   /** Traded volume over the last 5 minutes, in USD. null = not enough data yet. */
   volume5m: number | null;
+  /** Traded volume over the last 15 minutes, in USD. null = not enough data yet. */
+  volume15m: number | null;
   /** Traded volume over the last 24 hours, in USD. */
   volume24h: number;
   /** Total open positions, in USD. null = not loaded yet (Binance loads it slowly). */
