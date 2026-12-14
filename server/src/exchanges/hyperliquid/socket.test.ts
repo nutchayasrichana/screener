@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseHlMessage } from "./hlSocket.ts";
+import { parseHlMessage } from "./socket.ts";
 
 describe("parseHlMessage", () => {
   it("parses an activeAssetCtx message into a MarketBase", () => {
@@ -17,7 +17,7 @@ describe("parseHlMessage", () => {
       },
     });
     expect(event).toEqual({
-      type: "assetCtx",
+      type: "market",
       base: {
         symbol: "BTC",
         price: 100,
@@ -39,7 +39,7 @@ describe("parseHlMessage", () => {
     });
     expect(event).toEqual({
       type: "trades",
-      trades: [{ coin: "ETH", px: 2000.5, sz: 0.1, time: 1000, tid: 7 }],
+      trades: [{ symbol: "ETH", price: 2000.5, size: 0.1, time: 1000, id: 7 }],
     });
   });
 

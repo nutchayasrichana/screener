@@ -38,3 +38,9 @@ export interface MarketRow {
 export type ServerMessage =
   | { type: "snapshot"; rows: MarketRow[] }
   | { type: "update"; rows: MarketRow[] };
+
+/**
+ * Exchanges the screener can show. The client picks one with ?exchange=
+ * on GET /markets and /ws. (Binance is added in a later PR.)
+ */
+export type ExchangeId = "hyperliquid";

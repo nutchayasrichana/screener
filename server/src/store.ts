@@ -2,8 +2,7 @@
 // No database: if the server restarts, it starts fresh.
 
 import type { MarketRow } from "@screener/shared";
-import type { HlTrade } from "./hlSocket.ts";
-import type { MarketBase } from "./normalize.ts";
+import type { MarketBase, Trade } from "./exchanges/types.ts";
 import { MINUTE_MS, RollingWindow } from "./rolling.ts";
 
 interface CoinState {
@@ -42,11 +41,11 @@ export class MarketStore {
     this.changed.add(base.symbol);
   }
 
-  addTrade(trade: HlTrade): void {
-    const coin = this.coins.get(trade.coin);
+  addTrade(trade: Trade): void {
+    const coin = this.coins.get(trade.symbol);
     if (!coin) return;
-    if (coin.window.addTrade(trade.time, trade.px * trade.sz, trade.tid)) {
-      this.changed.add(trade.coin);
+    if (coin.window.addTrade(trade.time, trade.price * trade.size, trade.id)) {
+      this.changed.add(trade.symbol);
     }
   }
 

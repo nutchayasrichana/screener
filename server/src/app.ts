@@ -1,17 +1,32 @@
+import type { ExchangeId } from "@screener/shared";
 import { Hono } from "hono";
-import type { MarketStore } from "./store.ts";
+import { parseExchange } from "./exchanges/index.ts";
+import type { ExchangeRuntime } from "./runtime.ts";
 
 // The Hono app holds all HTTP routes.
 // It is kept separate from index.ts so tests can use it without starting a real server.
-export function createApp(store: MarketStore): Hono {
+export function createApp(
+  exchanges: ReadonlyMap<ExchangeId, ExchangeRuntime>,
+): Hono {
   const app = new Hono();
 
   // Simple check that the server is running.
   app.get("/health", (c) => c.json({ ok: true }));
 
-  // Snapshot of every Hyperliquid perp, read from the in-memory store
-  // (kept up to date by the live WebSocket feed).
-  app.get("/markets", (c) => c.json(store.getRows()));
+  // Every market of one exchange, read from its in-memory store
+  // (kept up to date by the live feed). ?exchange=hyperliquid is the default.
+  app.get("/markets", (c) => {
+    const id = parseExchange(c.req.query("exchange"));
+    const runtime = id ? exchanges.get(id) : undefined;
+    if (!runtime) {
+      return c.json({ error: "Unknown exchange" }, 400);
+    }
+    if (!runtime.isReady()) {
+      // 503 = "Service Unavailable": try again in a moment.
+      return c.json({ error: "Markets are still loading" }, 503);
+    }
+    return c.json(runtime.store.getRows());
+  });
 
   return app;
 }

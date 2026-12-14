@@ -1,4 +1,5 @@
-import type { MarketRow } from "@screener/shared";
+import { isRecord, toNumber } from "../../parse.ts";
+import type { MarketBase } from "../types.ts";
 
 // Turns Hyperliquid's raw data into clean MarketBase objects.
 //
@@ -11,28 +12,6 @@ import type { MarketRow } from "@screener/shared";
 //
 // This is a "pure" function: no network, same input -> same output.
 // That makes it easy to unit test.
-
-/**
- * A MarketRow without the rolling 1m/5m/15m metrics and the sparkline.
- * Hyperliquid gives us these fields directly; the rolling ones are computed in rolling.ts.
- */
-export type MarketBase = Omit<
-  MarketRow,
-  "change1m" | "change5m" | "change15m" | "volume5m" | "sparkline"
->;
-
-type UnknownRecord = Record<string, unknown>;
-
-export function isRecord(value: unknown): value is UnknownRecord {
-  return typeof value === "object" && value !== null;
-}
-
-/** Converts a string like "48697.0" to a number. Returns null if it isn't a valid number. */
-export function toNumber(value: unknown): number | null {
-  if (typeof value !== "string" || value.trim() === "") return null;
-  const n = Number(value);
-  return Number.isFinite(n) ? n : null;
-}
 
 /** Builds one MarketBase from a coin's ctx, or returns null if any number is missing or broken. */
 export function toMarketBase(symbol: string, ctx: unknown): MarketBase | null {
