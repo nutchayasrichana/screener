@@ -1,6 +1,7 @@
 // Runs one exchange: loads its markets, keeps them updated from the live feed,
 // and holds them in a MarketStore.
 
+import { backfillOrder, runBackfill } from "./backfill.ts";
 import type { ExchangeAdapter, MarketBase } from "./exchanges/types.ts";
 import { MarketStore } from "./store.ts";
 
@@ -49,6 +50,10 @@ export function startExchange(adapter: ExchangeAdapter): ExchangeRuntime {
         for (const trade of event.trades) store.addTrade(trade);
       }
     });
+
+    // In the background: load the last 16 minutes of candles for every coin,
+    // so the rolling columns fill in right away instead of after 15 minutes.
+    void runBackfill(adapter, store, backfillOrder(bases));
   });
 
   return { store, isReady: () => loaded, ready };

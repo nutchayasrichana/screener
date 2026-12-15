@@ -49,10 +49,9 @@ Then open **http://localhost:5173**.
 | server | http://localhost:3000 | Gets data from both exchanges and computes the metrics |
 | client | http://localhost:5173 | The web page you open in the browser |
 
-Some values take time to appear after the server starts. Until then the table shows `–`:
+Some values take a moment to appear after the server starts. Until then the table shows `–`:
 
-- 1m, 5m and 15m changes and 5m and 15m volume need that much history first.
-- The sparkline fills up over the first 15 minutes.
+- 1m, 5m and 15m changes, 5m and 15m volume and the sparkline need the last 15 minutes of history. On startup the server downloads it as 1-minute candles, one coin at a time, busiest coins first: about 1 minute for all of Binance, and about 4 minutes for all of Hyperliquid (which allows fewer requests).
 - Binance open interest fills in over about 1 minute, because Binance only gives it one coin at a time.
 
 Browsers only allow sound after you click the page, so the alert beep starts working once you click 🔕 to turn it on (or click anywhere, if it was already on).
@@ -80,7 +79,8 @@ Hyperliquid                         Binance
         ▼                                  ▼
 server/  (Node + Hono + ws)
   • One "adapter" per exchange turns its data into the same shape
-  • On startup: loads every market once over REST
+  • On startup: loads every market once over REST, then the last
+    16 minutes of 1-minute candles per coin ("backfill")
   • Then: streams prices and trades from each exchange's WebSocket
     (Binance open interest is polled one coin at a time)
   • Keeps a rolling window per coin for the 1m / 5m / 15m metrics
@@ -109,7 +109,7 @@ Pick the exchange with `?exchange=hyperliquid` (the default) or `?exchange=binan
 
 ### Adding another exchange
 
-Each exchange is an `ExchangeAdapter` (see [`server/src/exchanges/types.ts`](server/src/exchanges/types.ts)) with two jobs: load a snapshot of every market, and stream live changes and trades. The rolling metrics, the API and the client work the same for every adapter. To add an exchange, write an adapter, add it to `ADAPTERS` in `server/src/exchanges/index.ts`, and add its id to `ExchangeId` in `shared/` and to `EXCHANGES` in `client/src/exchanges.ts`.
+Each exchange is an `ExchangeAdapter` (see [`server/src/exchanges/types.ts`](server/src/exchanges/types.ts)) with three jobs: load a snapshot of every market, stream live changes and trades, and fetch one coin's recent 1-minute candles (for backfill). The rolling metrics, the API and the client work the same for every adapter. To add an exchange, write an adapter, add it to `ADAPTERS` in `server/src/exchanges/index.ts`, and add its id to `ExchangeId` in `shared/` and to `EXCHANGES` in `client/src/exchanges.ts`.
 
 ## Project structure
 
@@ -122,6 +122,7 @@ server/   Node backend
   src/exchanges/hyperliquid/    REST, WebSocket and data conversion for Hyperliquid
   src/exchanges/binance/        The same for Binance, plus the open interest poller
   src/runtime.ts                Starts an adapter and feeds its data into a store
+  src/backfill.ts               Loads recent candles on startup, one coin at a time
   src/rolling.ts                Rolling window: 1m/5m/15m change, 5m/15m volume, sparkline
   src/store.ts                  In-memory state for every market of one exchange
   src/app.ts                    GET /markets and /health

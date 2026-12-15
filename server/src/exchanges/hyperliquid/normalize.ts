@@ -1,5 +1,5 @@
 import { isRecord, toNumber } from "../../parse.ts";
-import type { MarketBase } from "../types.ts";
+import type { Candle, MarketBase } from "../types.ts";
 
 // Turns Hyperliquid's raw data into clean MarketBase objects.
 //
@@ -77,4 +77,40 @@ export function normalizeMarkets(raw: unknown): MarketBase[] {
     if (row) rows.push(row);
   });
   return rows;
+}
+
+/**
+ * Reads a candleSnapshot response: [{ t, o, c, h, l, v, ... }, ...].
+ * Hyperliquid gives volume in coins (v), so we estimate USD as
+ * v x the minute's "typical price" (high + low + close) / 3.
+ * Broken items are skipped.
+ */
+export function parseCandles(raw: unknown): Candle[] {
+  if (!Array.isArray(raw)) throw new Error("Unexpected Hyperliquid candles");
+  const items: unknown[] = raw;
+  const candles: Candle[] = [];
+  for (const item of items) {
+    if (!isRecord(item) || typeof item.t !== "number") continue;
+    const open = toNumber(item.o);
+    const close = toNumber(item.c);
+    const high = toNumber(item.h);
+    const low = toNumber(item.l);
+    const size = toNumber(item.v);
+    if (
+      open === null ||
+      close === null ||
+      high === null ||
+      low === null ||
+      size === null
+    ) {
+      continue;
+    }
+    candles.push({
+      start: item.t,
+      open,
+      close,
+      notional: (size * (high + low + close)) / 3,
+    });
+  }
+  return candles;
 }

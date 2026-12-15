@@ -8,7 +8,7 @@
 // - Numbers arrive as strings, like Hyperliquid.
 
 import { isRecord, toNumber } from "../../parse.ts";
-import type { FeedEvent, MarketBase, Trade } from "../types.ts";
+import type { Candle, FeedEvent, MarketBase, Trade } from "../types.ts";
 
 /** Binance's default funding interval, for coins not listed in fundingInfo. */
 export const DEFAULT_FUNDING_HOURS = 8;
@@ -225,4 +225,33 @@ function parseAggTrade(
 /** Reads /fapi/v1/openInterest: open positions in coins, or null if broken. */
 export function parseOpenInterest(raw: unknown): number | null {
   return isRecord(raw) ? toNumber(raw.openInterest) : null;
+}
+
+/**
+ * Reads /fapi/v1/klines: an array of arrays,
+ * [openTime, open, high, low, close, volume, closeTime, quoteVolume, ...].
+ * quoteVolume is already in USDT. Broken items are skipped.
+ */
+export function parseKlines(raw: unknown): Candle[] {
+  if (!Array.isArray(raw)) throw new Error("Unexpected Binance klines");
+  const items: unknown[] = raw;
+  const candles: Candle[] = [];
+  for (const item of items) {
+    if (!Array.isArray(item)) continue;
+    const fields: unknown[] = item;
+    const start = fields[0];
+    const open = toNumber(fields[1]);
+    const close = toNumber(fields[4]);
+    const notional = toNumber(fields[7]);
+    if (
+      typeof start !== "number" ||
+      open === null ||
+      close === null ||
+      notional === null
+    ) {
+      continue;
+    }
+    candles.push({ start, open, close, notional });
+  }
+  return candles;
 }
