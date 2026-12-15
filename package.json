@@ -11,6 +11,8 @@
     "node": ">=22"
   },
   "scripts": {
+    "build": "npm run build -w @screener/client",
+    "start": "npm run start -w @screener/server",
     "dev": "concurrently -n server,client -c blue,magenta \"npm run dev -w @screener/server\" \"npm run dev -w @screener/client\"",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "biome check .",

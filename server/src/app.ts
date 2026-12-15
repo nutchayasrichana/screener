@@ -1,3 +1,4 @@
+import { serveStatic } from "@hono/node-server/serve-static";
 import type { ExchangeId } from "@screener/shared";
 import { Hono } from "hono";
 import { parseExchange } from "./exchanges/index.ts";
@@ -5,8 +6,14 @@ import type { ExchangeRuntime } from "./runtime.ts";
 
 // The Hono app holds all HTTP routes.
 // It is kept separate from index.ts so tests can use it without starting a real server.
+//
+// `clientDir` is the built web page (client/dist). When it is given, this
+// server also serves the page itself, so in production one program on one
+// address does everything. In development it is left out: Vite serves the
+// page on port 5173 instead.
 export function createApp(
   exchanges: ReadonlyMap<ExchangeId, ExchangeRuntime>,
+  clientDir?: string,
 ): Hono {
   const app = new Hono();
 
@@ -27,6 +34,12 @@ export function createApp(
     }
     return c.json(runtime.store.getRows());
   });
+
+  // Any other path: a file from the built web page, e.g. / -> index.html,
+  // /assets/index-abc123.js -> that file.
+  if (clientDir) {
+    app.use("/*", serveStatic({ root: clientDir }));
+  }
 
   return app;
 }
