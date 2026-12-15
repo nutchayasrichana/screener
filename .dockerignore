@@ -1,0 +1,11 @@
+# Files Docker should NOT copy into the image: they are rebuilt inside it,
+# or not needed to run the app.
+node_modules
+**/node_modules
+client/dist
+.git
+.github
+docs
+*.log
+.env
+.env.*
