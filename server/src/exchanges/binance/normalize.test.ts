@@ -3,6 +3,7 @@ import {
   buildSnapshot,
   hourlyFunding,
   parseFundingIntervals,
+  parseKlines,
   parseOpenInterest,
   parseStreamMessage,
   parseSymbols,
@@ -177,5 +178,36 @@ describe("parseOpenInterest", () => {
       parseOpenInterest({ symbol: "BTCUSDT", openInterest: "104972.143" }),
     ).toBe(104972.143);
     expect(parseOpenInterest({ symbol: "BTCUSDT" })).toBeNull();
+  });
+});
+
+describe("parseKlines", () => {
+  it("reads klines with their USDT volume", () => {
+    const candles = parseKlines([
+      [
+        60_000,
+        "100.5",
+        "120",
+        "90",
+        "110",
+        "2",
+        119_999,
+        "215.25",
+        10,
+        "1",
+        "100",
+        "0",
+      ],
+      [120_000, "x", "1", "1", "1", "1", 179_999, "1"], // broken: skipped
+    ]);
+    expect(candles).toEqual([
+      { start: 60_000, open: 100.5, close: 110, notional: 215.25 },
+    ]);
+  });
+
+  it("throws if the response is not a list", () => {
+    expect(() =>
+      parseKlines({ code: -1003, msg: "Too many requests" }),
+    ).toThrow();
   });
 });

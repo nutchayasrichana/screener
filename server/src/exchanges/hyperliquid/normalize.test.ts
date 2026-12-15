@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeMarkets } from "./normalize.ts";
+import { normalizeMarkets, parseCandles } from "./normalize.ts";
 
 // A small fake response shaped like Hyperliquid's real one (numbers as strings).
 function ctx(overrides: Record<string, unknown> = {}) {
@@ -76,5 +76,37 @@ describe("normalizeMarkets", () => {
     expect(() => normalizeMarkets({})).toThrow();
     expect(() => normalizeMarkets([{}])).toThrow();
     expect(() => normalizeMarkets([{ universe: "nope" }, []])).toThrow();
+  });
+});
+
+describe("parseCandles", () => {
+  it("reads candles and estimates USD volume from the typical price", () => {
+    const candles = parseCandles([
+      {
+        t: 60_000,
+        T: 119_999,
+        s: "BTC",
+        i: "1m",
+        o: "100",
+        c: "110",
+        h: "120",
+        l: "90",
+        v: "2",
+        n: 5,
+      },
+      { t: 120_000, o: "x", c: "1", h: "1", l: "1", v: "1" }, // broken: skipped
+    ]);
+    expect(candles).toEqual([
+      {
+        start: 60_000,
+        open: 100,
+        close: 110,
+        notional: 2 * ((120 + 90 + 110) / 3),
+      },
+    ]);
+  });
+
+  it("throws if the response is not a list", () => {
+    expect(() => parseCandles({ error: "rate limited" })).toThrow();
   });
 });

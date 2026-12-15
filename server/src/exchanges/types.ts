@@ -28,6 +28,21 @@ export interface Trade {
 }
 
 /**
+ * One minute of past trading, used to fill in the rolling window at startup
+ * ("backfill"), so the 1m-15m columns don't have to wait 15 minutes.
+ */
+export interface Candle {
+  /** Start of the minute (ms since 1970). */
+  start: number;
+  /** Price at the start of the minute. */
+  open: number;
+  /** Price at the end of the minute (or the latest price, for the current minute). */
+  close: number;
+  /** USD traded during this minute (so far, for the current minute). */
+  notional: number;
+}
+
+/**
  * Some fields of one market that changed. Only the fields that are present
  * are updated; e.g. Binance sends price and 24h stats in separate messages.
  */
@@ -52,4 +67,8 @@ export interface ExchangeAdapter {
     symbols: string[],
     onEvent: (event: FeedEvent) => void,
   ): { stop: () => void };
+  /** Downloads one coin's 1-minute candles from `since` until now. Throws on failure. */
+  fetchCandles(symbol: string, since: number): Promise<Candle[]>;
+  /** How long to wait between fetchCandles calls, to stay under the exchange's rate limit. */
+  candleGapMs: number;
 }

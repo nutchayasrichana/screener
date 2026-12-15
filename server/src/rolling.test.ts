@@ -172,3 +172,85 @@ describe("RollingWindow.sparkline", () => {
     expect(w.sparkline(500)).toEqual([105]);
   });
 });
+
+describe("RollingWindow.addHistory (backfill)", () => {
+  const M = MINUTE_MS;
+
+  // Started watching live at minute 16. Candles cover minutes 0-15, each
+  // opening at 100 + k and closing at 101 + k, with $600 traded.
+  function backfilledWindow(): RollingWindow {
+    const w = new RollingWindow(16 * M);
+    w.addPrice(16 * M, 120); // the live price at startup
+    const candles = [];
+    for (let k = 0; k <= 15; k++) {
+      candles.push({
+        start: k * M,
+        open: 100 + k,
+        close: 101 + k,
+        notional: 600,
+      });
+    }
+    // The minute that was still going when we fetched: overlaps live data.
+    candles.push({ start: 16 * M, open: 116, close: 999, notional: 999 });
+    w.addHistory(candles, 0, 16 * M + 10_000);
+    return w;
+  }
+
+  it("fills 1m, 5m and 15m changes right away", () => {
+    const w = backfilledWindow();
+    const now = 16 * M;
+    expect(w.changePct(now, M)).toBeCloseTo(((120 - 115) / 115) * 100);
+    expect(w.changePct(now, 5 * M)).toBeCloseTo(((120 - 111) / 111) * 100);
+    expect(w.changePct(now, 15 * M)).toBeCloseTo(((120 - 101) / 101) * 100);
+  });
+
+  it("fills 5m and 15m volume right away, ignoring the overlapping minute", () => {
+    const w = backfilledWindow();
+    const now = 16 * M;
+    // Each minute is spread over 60 one-second buckets of $10. The first
+    // bucket of the window starts exactly at the cutoff, so it is left out.
+    expect(w.volume(now, 5 * M)).toBeCloseTo(5 * 600 - 10);
+    expect(w.volume(now, 15 * M)).toBeCloseTo(15 * 600 - 10);
+  });
+
+  it("without history, volume waits for the whole window", () => {
+    const w = new RollingWindow(16 * M);
+    expect(w.volume(16 * M, 5 * M)).toBeNull();
+  });
+
+  it("fills the sparkline right away", () => {
+    expect(backfilledWindow().sparkline(16 * M)).toHaveLength(SPARKLINE_POINTS);
+  });
+
+  it("uses only the part of the current minute before live data started", () => {
+    // Live from 10m30s. The candle for minute 10 was fetched at 10m40s with
+    // $300 traded so far: $7.50 per second, of which 30 seconds came before
+    // live data started.
+    const w = new RollingWindow(10 * M + 30_000);
+    w.addHistory(
+      [{ start: 10 * M, open: 1, close: 1, notional: 300 }],
+      0,
+      10 * M + 40_000,
+    );
+    expect(w.volume(10 * M + 30_000, 5 * M)).toBeCloseTo(225);
+  });
+
+  it("adds history and live trades from the same second together", () => {
+    const w = new RollingWindow(10 * M + 500);
+    w.addTrade(10 * M + 700, 5, 1);
+    // $60 over the whole minute = $0.001 per ms; 500 ms are before live.
+    w.addHistory(
+      [{ start: 10 * M, open: 1, close: 1, notional: 60 }],
+      0,
+      11 * M,
+    );
+    expect(w.volume(10 * M + 900, 1_000)).toBeCloseTo(5.5);
+  });
+
+  it("ignores live trades from before we started watching", () => {
+    const w = new RollingWindow(10 * M);
+    // History covers that time instead (e.g. Hyperliquid re-sends old trades).
+    expect(w.addTrade(10 * M - 1, 100, 1)).toBe(false);
+    expect(w.addTrade(10 * M, 100, 2)).toBe(true);
+  });
+});

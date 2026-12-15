@@ -6,6 +6,13 @@
 //
 // Every method takes the current time as a parameter instead of calling Date.now().
 // That lets tests use fake times like 0, 60_000, 300_000.
+//
+// Data comes from two places:
+// - live: prices and trades from the WebSocket, from `startedAt` onwards
+// - history ("backfill"): 1-minute candles from before `startedAt`, added once
+//   at startup so the columns don't have to wait 15 minutes
+
+import type { Candle } from "./exchanges/types.ts";
 
 export const MINUTE_MS = 60_000;
 /** How far back we keep prices: the longest change we show (15m). */
@@ -47,9 +54,13 @@ export class RollingWindow {
   /** Trades at or before this time are too old to check for duplicates. */
   private dedupeCutoff = Number.NEGATIVE_INFINITY;
   private latestPrice: number | null = null;
+  /** We know every trade from this time on (live, plus history if loaded). */
+  private coveredSince: number;
 
-  /** @param startedAt when we started watching this coin (ms). */
-  constructor(private readonly startedAt: number) {}
+  /** @param startedAt when we started watching this coin live (ms). */
+  constructor(private readonly startedAt: number) {
+    this.coveredSince = startedAt;
+  }
 
   /** Records a new price seen at `time`. */
   addPrice(time: number, price: number): void {
@@ -65,6 +76,8 @@ export class RollingWindow {
    * recorded, or the trade is too old to check for that.
    */
   addTrade(time: number, notional: number, id: number): boolean {
+    // Trades from before we started watching come from history instead.
+    if (time < this.startedAt) return false;
     if (time <= this.dedupeCutoff || this.recentIds.has(id)) return false;
     this.recentIds.set(id, time);
 
@@ -81,6 +94,59 @@ export class RollingWindow {
       this.buckets.splice(i, 0, { start, notional });
     }
     return true;
+  }
+
+  /**
+   * Adds past 1-minute candles from before we started watching live.
+   * `since` is the time the candles were requested from, and `fetchedAt`
+   * when they arrived. Only the part before `startedAt` is used, because the
+   * live feed already covers the rest.
+   */
+  addHistory(
+    candles: readonly Candle[],
+    since: number,
+    fetchedAt: number,
+  ): void {
+    const sorted = [...candles].sort((a, b) => a.start - b.start);
+    const firstLiveTime = this.prices[0]?.time ?? Number.POSITIVE_INFINITY;
+
+    // Prices: the open of the first minute, then each minute's close at the
+    // end of that minute. Skip any that overlap the live prices.
+    const pastPrices: PriceSample[] = [];
+    const first = sorted[0];
+    if (first) pastPrices.push({ time: first.start, price: first.open });
+    for (const candle of sorted) {
+      pastPrices.push({ time: candle.start + MINUTE_MS, price: candle.close });
+    }
+    this.prices = [
+      ...pastPrices.filter((sample) => sample.time < firstLiveTime),
+      ...this.prices,
+    ];
+
+    // Volume: we only know each minute's total, so spread it evenly over the
+    // seconds of that minute. The current minute is only partly over, so
+    // spread its volume over the part that has passed (until fetchedAt).
+    const pastBuckets: TradeBucket[] = [];
+    for (const candle of sorted) {
+      const elapsed = Math.min(MINUTE_MS, fetchedAt - candle.start);
+      if (elapsed <= 0) continue;
+      const perMs = candle.notional / elapsed;
+      const end = Math.min(candle.start + elapsed, this.startedAt);
+      for (let start = candle.start; start < end; start += BUCKET_MS) {
+        const ms = Math.min(BUCKET_MS, end - start);
+        pastBuckets.push({ start, notional: perMs * ms });
+      }
+    }
+    // The last past bucket may be the same second as the first live one.
+    const lastPast = pastBuckets.at(-1);
+    const firstLive = this.buckets[0];
+    if (lastPast && firstLive && lastPast.start === firstLive.start) {
+      firstLive.notional += lastPast.notional;
+      pastBuckets.pop();
+    }
+    this.buckets = [...pastBuckets, ...this.buckets];
+
+    this.coveredSince = Math.min(this.coveredSince, since);
   }
 
   /** Throws away data that is too old to matter any more. */
@@ -127,11 +193,12 @@ export class RollingWindow {
   /**
    * Total USD traded in the last `windowMs` (e.g. 5 or 15 minutes),
    * to the nearest second.
-   * Returns null until we have been watching for the whole window,
-   * because a partial window would show a misleadingly low number.
+   * Returns null until we know every trade in the whole window (from live
+   * data, plus history if loaded), because a partial window would show a
+   * misleadingly low number.
    */
   volume(now: number, windowMs: number): number | null {
-    if (now - this.startedAt < windowMs) return null;
+    if (now - this.coveredSince < windowMs) return null;
     const cutoff = now - windowMs;
     let total = 0;
     // Newest first, stopping at the first bucket that is too old.

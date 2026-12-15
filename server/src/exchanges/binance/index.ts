@@ -5,6 +5,7 @@ import {
   buildSnapshot,
   DEFAULT_FUNDING_HOURS,
   parseFundingIntervals,
+  parseKlines,
   parseStreamMessage,
   parseSymbols,
   type StreamContext,
@@ -83,5 +84,20 @@ export function createBinanceAdapter(): ExchangeAdapter {
         },
       };
     },
+
+    async fetchCandles(symbol, since) {
+      const raw = rawOfDisplay.get(symbol);
+      if (!raw) return [];
+      // limit=20 covers 16+ minutes and costs only 1 weight (of 2400 per minute).
+      return parseKlines(
+        await getJson(
+          `/fapi/v1/klines?symbol=${raw}&interval=1m&startTime=${since}&limit=20`,
+        ),
+      );
+    },
+    // 10 requests per second: all ~520 coins in under a minute, using about
+    // 600 of the 2400 weight per minute (the open interest poller uses
+    // about as much during its first round).
+    candleGapMs: 100,
   };
 }

@@ -2,7 +2,12 @@
 // No database: if the server restarts, it starts fresh.
 
 import type { MarketRow } from "@screener/shared";
-import type { MarketBase, MarketChanges, Trade } from "./exchanges/types.ts";
+import type {
+  Candle,
+  MarketBase,
+  MarketChanges,
+  Trade,
+} from "./exchanges/types.ts";
 import { MINUTE_MS, RollingWindow } from "./rolling.ts";
 
 interface CoinState {
@@ -41,6 +46,17 @@ export class MarketStore {
     if (changes.price !== undefined) {
       coin.window.addPrice(this.now(), changes.price);
     }
+    this.changed.add(symbol);
+  }
+
+  /**
+   * Adds one coin's past candles (backfill), so its rolling metrics and
+   * sparkline have values right away instead of after 15 minutes.
+   */
+  addHistory(symbol: string, candles: readonly Candle[], since: number): void {
+    const coin = this.coins.get(symbol);
+    if (!coin) return;
+    coin.window.addHistory(candles, since, this.now());
     this.changed.add(symbol);
   }
 
