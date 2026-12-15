@@ -105,8 +105,35 @@ describe("RollingWindow.volume", () => {
     w.addTrade(6 * MINUTE_MS, 200, 2);
     w.prune(17 * MINUTE_MS); // trade 1 is now older than 15 minutes
     expect(w.volume(17 * MINUTE_MS, 15 * MINUTE_MS)).toBe(200);
-    // The pruned trade's id is forgotten, so memory does not grow forever.
-    expect(w.addTrade(1 * MINUTE_MS, 100, 1)).toBe(true);
+  });
+
+  it("adds up trades from the same second, even out of order", () => {
+    const w = new RollingWindow(0);
+    w.addTrade(5_100, 10, 1);
+    w.addTrade(7_000, 30, 2);
+    w.addTrade(5_900, 20, 3); // arrives late, but belongs to second 5
+    w.addTrade(3_000, 40, 4); // arrives late, older than every bucket
+    const now = 5 * MINUTE_MS;
+    expect(w.volume(now, 5 * MINUTE_MS)).toBe(100);
+    // A 5m window ending at 5m+6s starts at 6s, so second 5 is left out...
+    expect(w.volume(5 * MINUTE_MS + 6_000, 5 * MINUTE_MS)).toBe(30);
+    // ...but a window ending at 5m+4s starts at 4s, so second 5 counts.
+    expect(w.volume(5 * MINUTE_MS + 4_000, 5 * MINUTE_MS)).toBe(60);
+  });
+
+  it("remembers trade ids for one minute only", () => {
+    const w = new RollingWindow(0);
+    w.addTrade(10 * MINUTE_MS, 100, 1);
+    w.prune(10 * MINUTE_MS + 30_000);
+    // Still remembered: the duplicate is ignored.
+    expect(w.addTrade(10 * MINUTE_MS, 100, 1)).toBe(false);
+    w.prune(12 * MINUTE_MS);
+    // Older than one minute: can't be checked any more, so it is ignored too.
+    expect(w.addTrade(10 * MINUTE_MS, 100, 1)).toBe(false);
+    expect(w.addTrade(10 * MINUTE_MS + 30_000, 100, 9)).toBe(false);
+    // Recent trades are still counted.
+    expect(w.addTrade(12 * MINUTE_MS - 1_000, 50, 2)).toBe(true);
+    expect(w.volume(12 * MINUTE_MS, 5 * MINUTE_MS)).toBe(150);
   });
 });
 
